@@ -1,47 +1,93 @@
 #!/bin/bash
-# Double-click to run: quit open apps one by one, preview cache/log usage,
-# then clean after you confirm.
+# Double-click to run: pick open apps to close (normal quit first, force quit
+# if needed), preview cache/log usage, then clean after you confirm.
 DIR="$HOME/Developer/mac-setup"
 KEEP="Terminal|Finder"   # apps that are never closed (this window needs Terminal)
+WAIT=15                  # seconds to wait for a normal quit before offering force quit
 clear
 echo "🧹 Mac Cleanup"
 echo
 
-# ---- Step 1: close open apps one by one ----
-# one line per app: "bundle-id|App Name"
-apps=$(osascript -e 'tell application "System Events"
+is_running() { [ "$(osascript -e "application id \"$1\" is running" 2>/dev/null)" = "true" ]; }
+
+app_pid() {   # process ID of the app; System Events first, lsappinfo as backup
+  local pid
+  pid=$(osascript -e "tell application \"System Events\" to get unix id of first application process whose bundle identifier is \"$1\"" 2>/dev/null)
+  [ -z "$pid" ] && pid=$(lsappinfo info -only pid -app "$1" 2>/dev/null | grep -Eo '[0-9]+' | head -1)
+  echo "$pid"
+}
+
+close_app() {   # $1 = bundle id, $2 = name
+  local id="$1" name="$2"
+  printf "  Closing %s ... " "$name"
+  osascript -e "tell application id \"$id\" to quit" >/dev/null 2>&1
+  for i in $(seq 1 $WAIT); do
+    is_running "$id" || { echo "✅ closed"; return; }
+    sleep 1
+  done
+  echo "⚠️  did not close in ${WAIT}s (it may be showing a Save dialog)."
+  read -p "     Force quit $name? Unsaved work in it will be lost. (y/N): " fq </dev/tty
+  if [ "$fq" = "y" ] || [ "$fq" = "Y" ]; then
+    pid=$(app_pid "$id")
+    if [ -n "$pid" ]; then
+      kill -TERM "$pid" 2>/dev/null; sleep 3
+      is_running "$id" && kill -KILL "$pid" 2>/dev/null; sleep 1
+    fi
+    if is_running "$id"; then echo "     ❌ could not force quit $name"; else echo "     ✅ force quit"; fi
+  else
+    echo "     Left open."
+  fi
+}
+
+# ---- Step 1: choose apps to close ----
+IDS=(); NAMES=()
+while IFS='|' read -r id name; do
+  [ -z "$id" ] && continue
+  echo "$name" | grep -Eqx "$KEEP" && continue
+  IDS+=("$id"); NAMES+=("$name")
+done < <(osascript -e 'tell application "System Events"
   set out to ""
   repeat with p in (every application process whose background only is false)
     set out to out & (bundle identifier of p) & "|" & (name of p) & linefeed
   end repeat
   return out
-end tell' 2>/dev/null | grep -v '^$' | grep -Ev "\|($KEEP)$")
+end tell' 2>/dev/null)
 
-if [ -n "$apps" ]; then
+if [ ${#IDS[@]} -gt 0 ]; then
   echo "== Open apps =="
-  echo "$apps" | cut -d'|' -f2 | sed 's/^/  • /'
+  for i in "${!NAMES[@]}"; do printf "  %2d) %s\n" $((i+1)) "${NAMES[$i]}"; done
   echo
-  echo "Closing them lets their caches be cleared fully."
-  echo "Each app quits normally, so it will ask you to save unsaved work."
-  read -p "Type y to close these apps (anything else skips this step): " ans
-  if [ "$ans" = "y" ] || [ "$ans" = "Y" ]; then
-    echo
-    while IFS='|' read -r id app; do
-      [ -z "$id" ] && continue
-      printf "  Closing %-30s" "$app..."
-      osascript -e "tell application id \"$id\" to quit" >/dev/null 2>&1
-      # wait up to 15 seconds for it to close
-      running=true
-      for i in $(seq 1 15); do
-        [ "$(osascript -e "application id \"$id\" is running" 2>/dev/null)" = "true" ] || { running=false; break; }
-        sleep 1
-      done
-      if $running; then echo "⚠️  still open (maybe waiting for you to save)"; else echo "✅"; fi
-    done <<< "$apps"
+  echo "Closing apps lets their caches be cleared fully."
+  echo "Each app is first asked to quit normally (it can ask you to save)."
+  echo "If it doesn't close, you'll be asked before it is force quit."
+  echo
+  echo "  • Type numbers separated by spaces to close those apps (e.g. 1 3 4)"
+  echo "  • Type a to close ALL apps"
+  echo "  • Press Enter to skip"
+  read -p "Your choice: " choice
+  echo
+
+  PICK=()
+  if [ "$choice" = "a" ] || [ "$choice" = "A" ]; then
+    for i in "${!IDS[@]}"; do PICK+=("$i"); done
   else
+    for n in $choice; do
+      if [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] && [ "$n" -le ${#IDS[@]} ]; then
+        PICK+=($((n-1)))
+      else
+        echo "  (ignoring '$n': not a number on the list)"
+      fi
+    done
+  fi
+
+  if [ ${#PICK[@]} -eq 0 ]; then
     echo "Skipped closing apps."
+  else
+    for i in "${PICK[@]}"; do close_app "${IDS[$i]}" "${NAMES[$i]}"; done
   fi
   echo
+else
+  echo "No open apps to close."; echo
 fi
 
 # ---- Step 2: preview ----

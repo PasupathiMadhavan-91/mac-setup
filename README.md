@@ -16,7 +16,7 @@ Small scripts that keep this Mac updated, clean, and easy to rebuild after a res
 mac-setup/
 ├── desktop/
 │   ├── Mac Update.command    double-click launcher → maintain.sh
-│   └── Mac Cleanup.command   double-click launcher → closes apps, then clean-cache.sh
+│   └── Mac Cleanup.command   double-click launcher → pick apps to close, then clean-cache.sh
 ├── icons/
 │   ├── update.png            blue 🔄 icon for Mac Update
 │   ├── cleanup.png           green 🧹 icon for Mac Cleanup
@@ -44,12 +44,21 @@ A double-click launcher for `maintain.sh`.
 
 ### 🧹 Mac Cleanup (`desktop/Mac Cleanup.command`)
 A double-click launcher that frees up disk space in three steps. **Each step asks you first.**
-1. **Close apps:** it lists every open app except Terminal and Finder. If you type `y`, it quits them **one at a time**, the same as pressing ⌘Q, so any app with unsaved work asks you to save. It waits up to 15 seconds for each app and shows ✅ when the app has closed, or ⚠️ if it is still open. Apps hold on to their cache files while they are running, so closing them first lets more space be freed.
+1. **Close apps:** shows a **numbered list** of every open app except Terminal and Finder, which always stay open. You choose:
+   - **numbers** separated by spaces (e.g. `1 3 4`) to close only those apps
+   - **`a`** to close **all** of them
+   - **Enter** to skip this step
+
+   Each chosen app is closed **one at a time**:
+   - **Normal quit first.** This is the same as pressing ⌘Q, so the app can ask you to save. The script waits up to 15 seconds.
+   - **Force quit if needed.** If the app is still open, the script asks *"Force quit …? (y/N)"*. If you say `y`, it sends a polite stop signal, waits 3 seconds, then forces the app to close. ⚠️ Unsaved work in that app is lost.
+
+   Apps hold on to their cache files while they are running, so closing them first lets more space be freed.
 2. **Preview:** shows how much space the caches and logs are using. Nothing is deleted yet.
 3. **Clean:** if you type `y`, it runs `clean-cache.sh --run` and shows how much space was freed.
 
-**Changes your Mac:** it closes apps and deletes cache and log files, but only after you type `y`.
-⚠️ It also closes VS Code, Chrome and any other open app. Save your work first.
+**Changes your Mac:** it closes only the apps you pick, and deletes cache and log files only after you type `y`.
+⚠️ If you pick VS Code, Chrome or another app with open work, save first.
 
 ### `maintain.sh`: updates and health report
 1. **Homebrew:** `brew update` → `brew upgrade` (upgrades every installed app and tool) → `brew cleanup --prune=30` (removes old versions) → `brew doctor` (checks for problems). Then it saves a list of everything installed to `Brewfile.current`.
