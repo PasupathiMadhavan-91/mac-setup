@@ -1,6 +1,7 @@
 #!/bin/bash
 # Double-click to run: pick open apps to close (normal quit first, force quit
-# if needed), preview cache/log usage, then clean after you confirm.
+# if needed), preview cache/log usage, clean after you confirm, then
+# optionally empty the Trash.
 DIR="$HOME/Developer/mac-setup"
 KEEP="Terminal|Finder"   # apps that are never closed (this window needs Terminal)
 WAIT=15                  # seconds to wait for a normal quit before offering force quit
@@ -100,5 +101,24 @@ if [ "$ans" = "y" ] || [ "$ans" = "Y" ]; then
   echo; "$DIR/clean-cache.sh" --run
 else
   echo "Cancelled. Nothing was deleted."
+fi
+echo
+
+# ---- Step 4: empty the Trash ----
+count=$(osascript -e 'tell application "Finder" to count items of trash' 2>/dev/null)
+if [ -z "$count" ] || [ "$count" -eq 0 ] 2>/dev/null; then
+  echo "🗑  Trash is already empty."
+else
+  echo "🗑  Trash has $count item(s). Emptying it deletes them permanently."
+  read -p "Empty the Trash now? (y/N): " tr
+  if [ "$tr" = "y" ] || [ "$tr" = "Y" ]; then
+    if osascript -e 'tell application "Finder" to empty trash' >/dev/null 2>&1; then
+      echo "✅ Trash emptied."
+    else
+      echo "❌ Could not empty the Trash (a file may be in use)."
+    fi
+  else
+    echo "Trash left as is."
+  fi
 fi
 echo; read -p "Press Enter to close."
