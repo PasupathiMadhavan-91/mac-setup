@@ -49,7 +49,7 @@ while IFS='|' read -r id name; do
 done < <(osascript -e 'tell application "System Events"
   set out to ""
   repeat with p in (every application process whose background only is false)
-    set out to out & (bundle identifier of p) & "|" & (name of p) & linefeed
+    set out to out & (bundle identifier of p) & "|" & (displayed name of p) & linefeed
   end repeat
   return out
 end tell' 2>/dev/null)
@@ -58,6 +58,7 @@ if [ ${#IDS[@]} -gt 0 ]; then
   echo "== Open apps =="
   for i in "${!NAMES[@]}"; do printf "  %2d) %s\n" $((i+1)) "${NAMES[$i]}"; done
   echo
+  echo "(Terminal stays open while the cleanup runs; you can quit it at the end.)"
   echo "Closing apps lets their caches be cleared fully."
   echo "Each app is first asked to quit normally (it can ask you to save)."
   echo "If it doesn't close, you'll be asked before it is force quit."
@@ -121,4 +122,12 @@ else
     echo "Trash left as is."
   fi
 fi
-echo; read -p "Press Enter to close."
+echo
+# ---- Last: Terminal (kept open until now because this cleanup runs inside it) ----
+read -p "All done. Quit Terminal too? (y/N): " qt
+if [ "$qt" = "y" ] || [ "$qt" = "Y" ]; then
+  # quit after this script has exited, so Terminal doesn't warn about a running process
+  nohup bash -c 'sleep 1; osascript -e "tell application \"Terminal\" to quit"' >/dev/null 2>&1 &
+  disown
+fi
+exit 0

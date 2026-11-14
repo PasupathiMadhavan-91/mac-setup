@@ -43,7 +43,7 @@ A double-click launcher for `maintain.sh`.
 **Deletes anything:** only old Homebrew versions that are more than 30 days old.
 
 ### 🧹 Mac Cleanup (`desktop/Mac Cleanup.command`)
-A double-click launcher that frees up disk space in four steps. **Each step asks you first.**
+A double-click launcher that frees up disk space in five steps. **Each step asks you first.**
 1. **Close apps:** shows a **numbered list** of every open app except Terminal and Finder, which always stay open. You choose:
    - **numbers** separated by spaces (e.g. `1 3 4`) to close only those apps
    - **`a`** to close **all** of them
@@ -57,6 +57,7 @@ A double-click launcher that frees up disk space in four steps. **Each step asks
 2. **Preview:** shows how much space the caches and logs are using. Nothing is deleted yet.
 3. **Clean:** if you type `y`, it runs `clean-cache.sh --run` and shows how much space was freed.
 4. **Empty Trash:** shows how many items are in the Trash and asks `y/N`. Only `y` empties it; anything else leaves it alone. Skipped if the Trash is already empty.
+5. **Quit Terminal:** Terminal can't be closed in step 1 because the cleanup runs inside it, so at the very end it asks `y/N` whether to quit Terminal too.
 
 **Changes your Mac:** it closes only the apps you pick, and deletes cache and log files only after you type `y`, and empties the Trash only after a separate `y`.
 ⚠️ If you pick VS Code, Chrome or another app with open work, save first.
